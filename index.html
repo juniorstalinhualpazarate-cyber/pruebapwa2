@@ -728,14 +728,43 @@
         max-height:240px;
       }
     }
+  
+    .install-app-btn {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 3000;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 20px;
+      background: linear-gradient(135deg,#00b894,#0984e3);
+      color: white;
+      font-weight: 1000;
+      box-shadow: 0 8px 0 rgba(0,0,0,.25), 0 18px 45px rgba(0,0,0,.30);
+      cursor: pointer;
+      display: none;
+      font-family: inherit;
+    }
+    .install-app-btn.show {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      animation: pulseInstall 1.2s infinite;
+    }
+    @keyframes pulseInstall {
+      0%,100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
   </style>
 
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#6c2bd9">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Quiz San Daniel">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
 </head>
 
@@ -1481,12 +1510,50 @@
     });
   </script>
 
+  <button id="installAppBtn" class="install-app-btn">📲 Instalar App</button>
+
   <script>
+    let deferredInstallPrompt = null;
+    const installAppBtn = document.getElementById("installAppBtn");
+
+    function isStandaloneMode() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      if (!isStandaloneMode() && installAppBtn) {
+        installAppBtn.classList.add("show");
+      }
+    });
+
+    if (installAppBtn) {
+      installAppBtn.addEventListener("click", async () => {
+        if (deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          installAppBtn.classList.remove("show");
+        } else {
+          alert("Si no aparece la instalación automática, abre el menú ⋮ de Chrome y elige 'Agregar a pantalla principal' o 'Instalar aplicación'.");
+        }
+      });
+    }
+
+    window.addEventListener("appinstalled", () => {
+      if (installAppBtn) installAppBtn.classList.remove("show");
+      deferredInstallPrompt = null;
+    });
+
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./service-worker.js")
-          .then(() => console.log("PWA lista: Service Worker registrado."))
-          .catch(err => console.warn("No se pudo registrar el Service Worker:", err));
+      window.addEventListener("load", async () => {
+        try {
+          await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+          console.log("Service Worker registrado correctamente.");
+        } catch (error) {
+          console.warn("No se pudo registrar el Service Worker:", error);
+        }
       });
     }
   </script>
